@@ -9,8 +9,9 @@ For my DTC 477 final project, I created an interactive artistic weather applicat
 
 I wanted the application to be artistic but also useful. The animated scene is the main focus, while users can still search for a city and read its weather conditions and forecast.
 
-**Live website:** [Add GitHub Pages URL after publishing]  
-**GitHub repository:** [Add repository URL]
+**Live website:** https://dtc-wsuv.org/aazarm25/weather-perch-app/  
+**GitHub repository:** https://github.com/AbasinAzarm/weather-perch-app
+
 
 ## How to use the application
 
@@ -91,7 +92,7 @@ The collaboration was also part of how I learned JavaScript. For each stage, Cha
 
 The two Front-End Modules followed the same approach: AI helped with implementation and explanations, while I tested the experiments, assessed their behavior, and made decisions about revisions. The final project combined what I had tested and learned in those modules.
 
-**Development conversation / AI-use record:**  https://chatgpt.com/share/6b0b564f-e1d8-83e8-aa11-51ee8dff96d5
+**Development conversation / AI-use record:**   https://chatgpt.com/share/6b0b564f-e1d8-83e8-aa11-51ee8dff96d5
 
 ## Sources and asset credits
 
