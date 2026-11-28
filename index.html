@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Perch</title>
+    <style>
+        /* Weather illustration and forecast interface. */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font: 16px/1.5 system-ui, sans-serif;
+            background: #111d29;
+            color: #e9f0f4;
+        }
+
+        main {
+            max-width: 1260px;
+            padding: 26px 16px 45px;
+            margin: auto;
+        }
+
+        h1 {
+            font-weight: 550;
+            font-size: clamp(1.55rem, 3vw, 2.4rem);
+            margin: 0 0 8px;
+        }
+
+        .intro {
+            color: #c1d0da;
+            margin: 0 0 19px;
+        }
+
+        .scene-shell {
+            position: relative;
+        }
+
+        .scene-visual {
+            width: 100%;
+            aspect-ratio: 1670 / 942;
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+            background: #738fa7;
+        }
+
+        #scene-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: contain;
+        }
+
+        /* The right column is laid over the artwork on desktop. */
+        .right-overlay {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            width: min(29%, 340px);
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            z-index: 4;
+            max-height: calc(100% - 28px);
+        }
+
+        .weather-overlay,
+        .day-panel,
+        .hourly-panel {
+            padding: 11px 13px;
+            background: rgba(13, 26, 40, .77);
+            border: 1px solid rgba(255, 255, 255, .25);
+            border-radius: 8px;
+            backdrop-filter: blur(4px);
+        }
+
+        .weather-overlay {
+            min-height: 0;
+            overflow-y: auto;
+        }
+
+        .day-panel {
+            display: flex;
+            gap: 7px;
+        }
+
+        .day-panel button {
+            flex: 1;
+            min-width: 0;
+            min-height: 40px;
+            font-size: .86rem;
+            padding: 7px 5px;
+        }
+
+        .day-panel button[aria-pressed="true"] {
+            background: #b7e4fa;
+            border-color: #b7e4fa;
+            font-weight: 700;
+        }
+
+        .hourly-panel {
+            min-width: 0;
+        }
+
+        .notices-panel {
+            padding: 10px 13px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, .25);
+            background: rgba(13, 26, 40, .83);
+        }
+
+        .notices-panel h3 {
+            margin: 0 0 6px;
+            font-size: .86rem;
+        }
+
+        #weather-notices {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            font-size: .85rem;
+            line-height: 1.5;
+        }
+
+        #weather-notices li {
+            margin: 5px 0;
+            padding-left: 8px;
+            border-left: 2px solid #f4d098;
+        }
+
+        #weather-notices li.no-notice {
+            border-left-color: rgba(255, 255, 255, .35);
+        }
+
+        .notice-disclaimer {
+            display: block;
+            margin-top: 7px;
+            font-size: .75rem;
+            color: #d4dde5;
+        }
+
+        @media (min-width: 701px) {
+            .right-overlay {
+                overflow-y: auto;
+            }
+        }
+
+        .hourly-panel h3 {
+            margin: 0 0 7px;
+            font-size: .86rem;
+        }
+
+        .hourly-track {
+            display: flex;
+            gap: 5px;
+            overflow-x: auto;
+            padding: 2px 0 9px;
+            scrollbar-width: thin;
+        }
+
+        .hour-cell {
+            flex: 0 0 65px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            align-items: center;
+            border: 1px solid rgba(255, 255, 255, .15);
+            border-radius: 5px;
+            padding: 7px 2px;
+            background: rgba(0, 0, 0, .18);
+        }
+
+        .hour-time {
+            font-size: .72rem;
+            color: #d3e1e9;
+        }
+
+        .hour-symbol {
+            font-size: 1.35rem;
+            line-height: 1.4;
+        }
+
+        .hour-temp {
+            font-size: .84rem;
+            font-weight: 650;
+        }
+
+        .hourly-empty {
+            font-size: .8rem;
+            color: #d3e1e9;
+        }
+
+        .weather-overlay h2 {
+            font-size: 1rem;
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+
+        /* A small permanent temperature control, separate from test buttons. */
+        .weather-title-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 9px;
+            margin-bottom: 8px;
+        }
+
+        .temperature-toggle {
+            display: flex;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .temperature-toggle button {
+            padding: 8px 10px;
+            min-height: 36px;
+            font-size: .84rem;
+            white-space: nowrap;
+        }
+
+        .temperature-toggle button[aria-pressed="true"] {
+            background: #b7e4fa;
+            border-color: #b7e4fa;
+            font-weight: 700;
+        }
+
+        #weather-output {
+            white-space: pre-line;
+            margin: 0;
+            font-size: .82rem;
+            line-height: 1.6;
+        }
+
+        /* Make Today's temperature and Tomorrow's High / Low values equally prominent. */
+        .featured-temperature-values {
+            font-size: 1.22rem;
+            font-weight: 750;
+        }
+
+        button,
+        select,
+        input {
+            font: inherit;
+            border: 1px solid #97acbd;
+            border-radius: 6px;
+            padding: 9px 11px;
+            color: #152532;
+            background: #f4f8fa;
+        }
+
+        .city-search-panel {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            width: min(34%, 370px);
+            padding: 13px;
+            background: rgba(13, 26, 40, .82);
+            border: 1px solid rgba(255, 255, 255, .25);
+            border-radius: 8px;
+            z-index: 5;
+        }
+
+        .city-search-panel label {
+            display: block;
+            font-weight: 650;
+            margin-bottom: 7px;
+        }
+
+        .city-search-panel form {
+            display: flex;
+            gap: 7px;
+        }
+
+        .city-search-panel input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .city-search-panel button {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 410px) {
+            .city-search-panel form input {
+                width: 100%;
+            }
+
+            .city-search-panel form button {
+                padding: 9px 7px;
+                font-size: .86rem;
+            }
+        }
+
+        .city-search-panel button {
+            cursor: pointer;
+        }
+
+        #search-message {
+            font-size: .84rem;
+            margin: 8px 0 0;
+            color: #e2ebf2;
+        }
+
+        #search-message.error {
+            color: #ffd0c5;
+        }
+
+        #search-message:empty {
+            display: none;
+        }
+
+        #search-results {
+            list-style: none;
+            margin: 8px 0 0;
+            padding: 0;
+            max-height: 190px;
+            overflow-y: auto;
+        }
+
+        #search-results li+li {
+            margin-top: 6px;
+        }
+
+        #search-results button {
+            width: 100%;
+            text-align: left;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: .55;
+            cursor: wait;
+        }
+
+        button:focus-visible,
+        select:focus-visible,
+        input:focus-visible,
+        .hourly-track:focus-visible {
+            outline: 3px solid #83d0f8;
+            outline-offset: 2px;
+        }
+
+        @media (max-width: 700px) {
+            main {
+                padding: 16px 10px 30px;
+            }
+
+            .scene-shell {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .scene-visual {
+                order: 0;
+                aspect-ratio: 1 / 1;
+                border-radius: 8px;
+            }
+
+            /* Deliberately crop the background to make the bird larger, without stretching. */
+            #scene-canvas {
+                object-fit: cover;
+                object-position: 25% 50%;
+            }
+
+            .right-overlay {
+                display: contents;
+            }
+
+            .hourly-panel {
+                order: 1;
+            }
+
+            .city-search-panel {
+                order: 2;
+                position: static;
+                width: 100%;
+            }
+
+            .day-panel {
+                order: 3;
+            }
+
+            .weather-overlay {
+                order: 4;
+                overflow-y: visible;
+            }
+
+            .notices-panel {
+                order: 5;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Weather Perch</h1>
+        <p class="intro">Explore the weather through animated artwork</p>
+        <section aria-label="Animated weather scene">
+            <div class="scene-shell">
+                <div class="scene-visual">
+                    <canvas id="scene-canvas" width="1670" height="942"
+                        aria-label="Illustrated landscape with a swaying bird and weather effects, including rain, snow, fog, and lightning"></canvas>
+                </div>
+                <div class="city-search-panel">
+                    <form id="city-search-form">
+                        <div style="width: 100%;">
+                            <label for="city-input">Search for a city</label>
+                            <div style="display: flex; gap: 7px;">
+                                <input id="city-input" type="search" placeholder="e.g. Paris" autocomplete="off"
+                                    required>
+                                <button type="submit">Search</button>
+                            </div>
+                        </div>
+                    </form>
+                    <p id="search-message" role="status" aria-live="polite">Enter a city to begin.</p>
+                    <ul id="search-results" aria-label="Matching locations"></ul>
+                </div>
+                <div class="right-overlay">
+                    <div class="day-panel" aria-label="Forecast day">
+                        <button id="today-button" type="button" aria-pressed="true">Today</button>
+                        <button id="tomorrow-button" type="button" aria-pressed="false">Tomorrow</button>
+                    </div>
+                    <div class="weather-overlay" aria-live="polite">
+                        <div class="weather-title-row">
+                            <h2 id="scene-heading">Neutral starting scene</h2>
+                            <div class="temperature-toggle" role="group" aria-label="Temperature units">
+                                <button id="fahrenheit-button" type="button" aria-pressed="true"
+                                    aria-label="Show Fahrenheit temperatures">°F</button>
+                                <button id="celsius-button" type="button" aria-pressed="false"
+                                    aria-label="Show Celsius temperatures">°C</button>
+                            </div>
+                        </div>
+                        <p id="weather-output">No city selected.
+                        </p>
+                    </div>
+                    <div class="hourly-panel" aria-label="Hourly forecast">
+                        <h3 id="hourly-heading">Hourly forecast</h3>
+                        <div id="hourly-track" class="hourly-track" role="list" tabindex="0"
+                            aria-label="Hourly forecast. Use the left and right arrow keys to scroll through the hours.">
+                            <span class="hourly-empty">Select a city to see hourly forecasts.</span>
+                        </div>
+                    </div>
+                    <div class="notices-panel" id="notices-panel" aria-label="App-generated weather notices" hidden>
+                        <h3 id="notices-heading">Weather notices</h3>
+                        <ul id="weather-notices" aria-live="polite"></ul>
+                        <small class="notice-disclaimer">Generated from forecast data; not an official weather warning.
+                            No notice does not guarantee safety.</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+    <script>
+        /*
+        ================================================================
+        DTC 477 FINAL PROJECT — PROJECT STATEMENT
+        ================================================================
+        An interactive artistic weather application driven by real weather
+        data. A bird sitting on a branch responds to local weather while
+        users can access accurate weather information for a selected city
+        and view today's conditions or tomorrow's forecast.
+
+        The scene uses seven existing weather backgrounds: clear/sunny,
+        partly cloudy, overcast, rainy, snowy, stormy, and foggy. The main
+        background is selected from the weather conditions, while wind,
+        precipitation, clouds, and other effects can animate separately.
+        The bird and branch should remain the same size and in the same
+        position when switching scenes. No day/night change is planned.
+
+        This is a WORKING LOGIC PLAN. Review and revise it as we build and
+        test each component. It is not finished executable JavaScript.
+
+        ================================================================
+        OVERALL JAVASCRIPT LOGIC — NUMBERED STEPS
+        ================================================================
+
+        A. INITIAL PAGE SETUP
+
+        01. When the page loads, select the DOM elements that JavaScript
+            will need: city input, search button, Today/Tomorrow controls,
+            weather-information labels, scene container, and Canvas.
+
+        02. Create variables for the selected city, its latitude and
+            longitude, the selected day, and stored weather data. At
+            startup, leave the city and coordinates unset and weather
+            data empty; the selected day starts as Today. Wait for a
+            successful city search before setting location and weather
+            values. The fixed Seattle request used in Stage 1 is only
+            a temporary API test, not the final startup behavior.
+
+        03. Create variables for scene state: main weather category,
+            precipitation amount, snowfall amount, wind speed and
+            direction, cloud movement, and animation timing.
+
+        04. Set up one Canvas with a consistent internal coordinate system
+            for the original artwork. On desktop, show the complete
+            landscape without stretching or cropping. Overlay the city
+            selector in the upper-left, Today/Tomorrow controls in the
+            upper-right, and weather information plus the hourly timeline
+            on the right, using HTML/CSS above the artwork. On portrait
+            mobile, use a closer view focused on the bird and branch:
+            the background may be cropped, but the bird/branch must remain
+            fully visible and proportional. Place the hourly timeline
+            directly below the scene, above the other controls and weather
+            information. Keep all scene layers aligned at both sizes.
+
+        B. RETRIEVE AND INTERPRET REAL WEATHER DATA
+
+        05. On first load, display the neutral clear/sunny background
+            and normal bird/branch with no animated weather effects or
+            weather measurements. Wait for the user to search for a city
+            by name. Use Open-Meteo's geocoding API to find its latitude
+            and longitude, then use fetch() to request weather data from
+            Open-Meteo for those coordinates. Update the scene and weather
+            information only after the city search succeeds.
+
+        06. Use Open-Meteo for worldwide current, hourly, and daily
+            weather forecasts, including temperature, humidity, weather
+            code, rain, snowfall, clouds, wind speed, and direction.
+            For Today, the artwork uses current conditions and the hourly
+            timeline shows the remaining hours. For Tomorrow, use the
+            most frequent hourly weather category for the artwork and
+            show all 24 hours in the forecast timeline. Check forecast
+            hours for significant weather, using thresholds we define,
+            (initially 7.5 mm rain/hour, 2 cm snow/hour, 35 mph wind,
+            or thunderstorm weather codes). Group consecutive hours
+            and display app-generated notices with local start/end times.
+            Keep them independent of the main
+            artwork. These are provisional, non-official criteria.
+            Do NOT request or present official emergency alerts.
+
+        07. Parse the API's JSON response into JavaScript data. Store
+            current, hourly, and daily weather information separately.
+            Use matching array indexes to connect each forecast hour
+            with its temperature, wind, precipitation, and other values.
+
+        08. Check that the city search and weather requests succeed
+            and that the required values exist before replacing the
+            displayed city, weather data, or scene. If a new city search
+            fails, keep the last successfully loaded city's scene and
+            weather information visible, and show a clear error message
+            near the search field. If the weather fetch fails due to a
+            network error, retry once before displaying the error. If no
+            city has loaded yet, keep the neutral scene. Never display
+            invented weather data or imply
+            that the old city's weather belongs to the searched city.
+
+        09. When the user switches between Today and Tomorrow, reuse
+            the current, hourly, and daily weather data already stored
+            for the selected city, without making a new API request
+            just for the day switch. Today uses current conditions for
+            the scene and the remaining local hours for its timeline.
+            Tomorrow uses the most frequent weather category across
+            all 24 forecast hours in the city's local time zone, with
+            the full hourly timeline. Update the scene, weather details,
+            and app-generated notices for the selected day. Request
+            fresh data when the city changes or stored data is outdated.
+
+        10. Map Open-Meteo weather codes to the seven weather categories.
+            For Today, use the current weather code. For Tomorrow, count
+            each category across the 24 hourly forecasts and choose the
+            most frequent. Use if / else if / else to select ONE main
+            background: stormy, snowy, rainy, foggy, overcast, partly
+            cloudy, or clear/sunny. If a condition has no exact match,
+            choose the closest available category. Agree on the exact
+            code-to-background rules before implementing them.
+
+        11. Keep weather measurements separate from the main scene
+            category. For Today, simultaneous current conditions can
+            animate together (for example, rain and wind). For Tomorrow,
+            animate weather effects associated with the most frequent
+            category: if rainy is dominant, animate rain; if cloudy is
+            dominant, do not animate rain just because rain occurs in
+            some other hours. Show non-dominant conditions in the hourly
+            timeline and relevant weather notices. Determine how daily
+            forecast values will control animation intensity and wind.
+
+        C. LOAD AND POSITION THE EXISTING ARTWORK
+
+        12. Choose the exact background image for the selected main
+            weather category. Keep the original filenames in images/.
+
+        13. Choose the matching bird-and-branch image. The bird and
+            branch are together in one image. For clear/sunny, partly
+            cloudy, and overcast scenes, use
+            bird-of-clear-stormy-below25.png when wind is below
+            40 km/h (about 25 mph), and bird-of-stormy.png when
+            wind reaches 40 km/h or more; keep the appropriate
+            background in either case. For rainy weather only, use
+            bird-of-rainy.png below 25 mph and
+            bird-of-rainy-above25.png at 25 mph or higher. Snowy and
+            foggy scenes use their respective bird images regardless
+            of wind speed. For stormy scenes, always use
+            bird-of-stormy.png. In all scenes, animate the combined
+            bird-and-branch image with subtle motion that grows
+            faster and wider as wind increases. The original
+            bird-of-clear-sunny.png remains an existing project asset.
+
+        14. Load the selected background and combined bird-and-branch
+            image, keeping a consistent drawing scale and anchor
+            position despite small differences in image dimensions.
+            Position the fixed branch end slightly beyond the scene's
+            left edge and put the sway pivot there so the branch stays
+            visible at the frame edge throughout rotation. The Module #2 test uses a 15-pixel leftward
+            offset based on visual testing; recheck at strong wind speeds. When the weather category
+            changes, replace the artwork instantly without fading.
+            Prepare replacement images to avoid blank frames.
+
+        15. For partly cloudy conditions, keep the separate sky
+            layer stationary and animate the cloud layer from left
+            to right. Use API wind speed to control how fast the
+            clouds move, but do not change their direction based on
+            the API wind direction. Repeat unmirrored copies of the
+            updated seamless cloud PNG edge-to-edge so the pattern
+            loops without gaps or sudden transitions.
+
+        D. RAIN — FIRST IMPLEMENTED CANVAS EXPERIMENT
+
+        16. Read the API rain measurement, rather than assuming that all
+            precipitation is rain (precipitation can also include snow).
+
+        17. Convert the API rain measurement into an artistic
+            rain-intensity setting: none, light, moderate, or heavy.
+            Use that setting to control both the number of falling
+            raindrops and their downward speed: heavier rain means
+            more drops falling faster. Choose appropriate thresholds
+            after confirming the measurement interval, then test them.
+
+        18. Create an array of raindrops. Give each drop an x/y position,
+            a downward speed, and small visual variations in length,
+            line width, and transparency for a water-like appearance.
+
+        19. Use a for loop to move and draw the raindrops. With little or
+            no wind, make them fall vertically. As API wind speed rises,
+            tilt drops toward the right and move them rightward as they
+            fall, regardless of the reported compass direction (the
+            same fixed-direction choice as the clouds). Keep the drawn
+            line angle consistent with the path of movement, and cap
+            tilt at 30 degrees from vertical. Recycle drops when they
+            leave the Canvas so the rain continues.
+
+        20. Use requestAnimationFrame() for continuous animation. Clear
+            the Canvas between frames, then draw thin, rounded,
+            translucent pale-gray raindrops. Update both the number of
+            drops and their falling speed when rain intensity changes;
+            use wind speed independently for tilt and sideways motion.
+
+        21. In normal operation, show no raindrops when the API reports
+            no rain. During development only, provide clearly labeled
+            test controls for rain intensity and wind speed. These
+            override only the visual animation, not the displayed
+            Open-Meteo weather data. Remove the test controls and
+            override code before final submission.
+
+        E. WIND, SNOW, CLOUDS, AND OTHER EFFECTS
+
+        22. Animate the bird and branch as one image swaying back and
+            forth around their original position and a consistent
+            anchor point. Keep a subtle, continuous sway even when
+            wind speed is zero. Use the API wind speed to control both
+            the sway's range (how far) and frequency (how quickly):
+            stronger winds produce wider and faster movement.
+
+        23. Keep wind animation independent from background choice so
+            the bird can move in all seven weather scenes.
+
+        24. In partly cloudy scenes, animate the separate cloud layer
+            from left to right, with API wind speed controlling its
+            movement speed. Repeat the cloud layer so new clouds enter
+            from the left as others leave the right, without visible
+            gaps or sudden jumps. Check that the existing cloud image
+            can repeat smoothly; if its edges do not match, adjust
+            the rendering rather than renaming or altering the source
+            image without discussing it first.
+
+        25. Use a separate array of snowflakes but draw them inside
+            the existing requestAnimationFrame() scene loop, not a
+            duplicate animation loop. Move each flake downward with
+            gentle individual side-to-side drifting. Also use wind
+            speed to push flakes increasingly to the right, following
+            the same fixed left-to-right convention and capped wind
+            tilt mapping as rain; preserve full-scene coverage by
+            wrapping flakes at the horizontal edges. The current
+            snowfall amount controls Today's number and speed of flakes.
+            For Tomorrow,
+            only animate snow when snowy is the dominant category,
+            using the mean hourly snowfall for snowy hours. If the
+            relevant snowfall amount is zero, draw no flakes even if
+            the category is snowy. Keep temporary simulated snowfall
+            and snowy-artwork controls separate from real weather.
+
+        26. When the selected weather category is foggy, draw
+            semi-transparent mist above the artwork. Use two cached
+            fog textures with different-size, different-opacity wisps
+            to create clear and dense areas. Animate both left to
+            right at slightly different speeds (near/far depth).
+            Repeat them with CanvasPattern.fillStyle rather than
+            separate drawImage tiles, preventing a visible straight
+            seam between moving copies. This is artistic fog, not
+            measured visibility or a measured wind direction.
+            Keep the existing single animation loop. Calm-air base
+            speeds are 12 and 28 scene pixels/second for far/near fog.
+
+        26a. In stormy scenes, make occasional brief atmospheric lightning
+            flashes and a gently glowing branching bolt over the storm
+            background, behind the bird. Store the bolt points and fade
+            countdown in state rather than redrawing a random shape every
+            frame. Use the SAME animation loop and reset lightning
+            outside the stormy scene. Offer a clearly labeled temporary
+            storm-scene and manual-flash preview. Respect the browser's
+            reduced-motion setting by skipping automatic flashes.
+
+        27. Update and draw all active effects within a coordinated
+            animation cycle, rather than starting duplicate animation
+            loops each time the user changes city or day.
+
+        F. USER CONTROLS AND WEATHER INFORMATION
+
+        28. Listen for the city search event with addEventListener().
+            Use Open-Meteo geocoding to find cities matching the entered
+            name. Display the matching locations, including identifying
+            details such as region and country, and let the user choose
+            the intended location instead of automatically selecting
+            the first result. Handle no matches and request errors with
+            a message near the search field. Keep the previously loaded
+            city and scene unchanged until a new location is selected
+            and its weather data has loaded successfully.
+
+        29. When a city is selected, preserve the current Today/Tomorrow
+            selection. Request fresh weather data for that location,
+            then update the selected-city variables, artwork, hourly
+            timeline, notices, and displayed information for the
+            already-selected day. On successful city change, reset
+            both hourly timeline scroll positions to their beginning
+            (the current hour for Today, midnight for Tomorrow).
+            If the request fails, keep the previous city and its
+            scene visible (see Step 08).
+
+        30. Listen for Today and Tomorrow button events. Update the
+            selected-day variable, use the appropriate API data, and
+            update the scene and information without reloading the page.
+            Remember each day's horizontal scroll position separately
+            so switching days for the same city restores that position.
+
+        31. Display the selected place and day, temperature, humidity,
+            wind speed, wind direction, and weather description, with
+            clear units and labels using DOM textContent updates.
+            Show temperatures in Fahrenheit by default, and let users
+            switch between Fahrenheit and Celsius. Update all displayed
+            temperatures, including the hourly timeline, using the
+            weather data already stored without making a new API request.
+
+        G. INTEGRATION, TESTING, AND PRESENTATION
+
+        32. Test clear, cloudy, rain, snow, storm, and fog situations,
+            including combinations of weather effects. Where live
+            weather cannot reproduce a condition on demand, use
+            clearly labeled test data in development only.
+
+        33. Test zero rain, strong wind, missing API data, failed
+            requests, invalid cities, and repeated city/day changes.
+            Track each city search with a request ID. Before updating
+            the location, weather data, or scene, check that both
+            geocoding and weather responses belong to the latest
+            search; ignore outdated results. Verify that images stay
+            aligned and animation remains smooth.
+
+        34. Keep the two Front-End Module experiments individually
+            functional, then integrate their working techniques into
+            the final application without discarding tested behavior.
+
+        35. Refine the student-designed layout, interaction, and visual
+            treatment; document major functions and AI assistance;
+            make regular Git commits; publish and test the live site.
+
+        ================================================================
+        EXACT EXISTING ASSET PATHS — DO NOT RENAME
+        ================================================================
+        images/bird-of-clear-sunny.png
+        images/bird-of-clear-stormy-below25.png
+        images/clear-sunny background.png
+        images/sky-of-partly-cloudy.png
+        images/clouds-of-partly-cloudy.png
+        images/partly-cloudy-full.png
+        images/overcast-background.png
+        images/bird-of-rainy.png
+        images/bird-of-rainy-above25.png
+        images/rainy-background.png
+        images/bird-of-snowy.png
+        images/snowy-background.png
+        images/bird-of-stormy.png
+        images/stormy-background.png
+        images/bird-of-fogy.png
+        images/fogy-background.png
+
+        The above paths assume index.html is next to a single images/
+        folder containing all 16 PNG files directly, with no subfolders.
+        This version expects the newly updated image assets from the
+        student; do not substitute older originals when preparing WebP.
+
+        ================================================================
+        DEVELOPMENT MILESTONES
+        ================================================================
+        Experiment 1: Open-Meteo fetch() + working Canvas rain effect.
+        Experiment 2: Bird-and-branch wind motion + independent effects.
+        Integration 1: Select correct backgrounds and original assets.
+        Integration 2: City search, Today/Tomorrow, and weather readout.
+        Final: Test combinations, polish, document, and publish.
+
+        ================================================================
+        AI-USE DOCUMENTATION — UPDATE THROUGHOUT DEVELOPMENT
+        ================================================================
+        AI tool: ChatGPT using JS Mentor Pro.
+        ChatGPT/JS Mentor Pro chat link: https://chatgpt.com/share/6b0b564f-e1d8-83e8-aa11-51ee8dff96d5
+        Code assistance log:
+        - Stage 1: ChatGPT generated the bounded fetch() request,
+          response display, and basic error handling. Student tested
+          it in the browser and reviewed how the functions work.
+        - Stage 2 (first increment): ChatGPT generated a simple
+          Canvas rain animation, using a raindrop array, one
+          requestAnimationFrame() loop, and test controls (now removed).
+          Student tested all five rain settings successfully.
+        - Stage 2 (visual/wind revision): ChatGPT revised the rain
+          strokes to be thin and translucent, and connected slant and
+          sideways movement to the API's wind speed, always toward
+          the right with a maximum 30-degree tilt. Added temporary
+          wind-speed test settings for student browser testing.
+          Student tested full rain coverage at strong wind and confirmed
+          Fahrenheit/mph display in the submitted Module #1.
+        - Module #2: ChatGPT generated and explained sine-based sway,
+          live wind fetch, two bird images, manual wind controls,
+          and a 15-pixel left offset; the student tested and submitted it.
+        - Integration stage 1: ChatGPT combined both tested effects
+          in one Canvas and one animation loop, added the neutral
+          startup scene and a temporary Seattle test button.
+        - City search stage 1: ChatGPT replaced the temporary Seattle
+          button with an Open-Meteo geocoding search and an explicit
+          location-choice list. The student selected the search/choice
+          interaction and the rule to preserve the previous city's
+          weather on errors.
+        - City search stage 2: ChatGPT added one retry for a network-level
+          weather fetch failure after the student documented Chrome
+          ERR_TIMED_OUT errors and successful direct API responses.
+          Student confirmed Paris and Tokyo loaded successfully.
+        - Today/Tomorrow stage 1: ChatGPT added hourly and daily fetch
+          fields, day buttons, a horizontal hourly forecast, and a
+          frequency-based Tomorrow background. The submitted rain and
+          bird animation methods remain in use. Student confirmed the
+          city/day behavior and hourly timelines in the browser.
+          Notices and full 7-weather animations are later stages.
+        - Today/Tomorrow stage 2: ChatGPT revised hourly timeline
+          scrolling so a successfully loaded new city starts at the
+          first relevant hour, while day switching for the same city
+          remembers separate manually selected scroll positions.
+          The student tested and confirmed the scroll fix.
+        - Weather notices stage 1: ChatGPT added hourly snowfall to
+          the existing Open-Meteo request, grouped consecutive forecast
+          hours exceeding provisional rain, snow, and wind thresholds,
+          and flagged hourly thunderstorm codes. Notices are explicitly
+          app-generated, city-local, independent of the artwork, and
+          never described as official alerts. A separate TEST button
+          previews the same algorithm with clearly simulated hourly
+          data and does not alter live weather. The test mode is a
+          persistent toggle through city/day changes, is prominently
+          marked TEST DATA, and will be removed before submission.
+          When complete live forecasts do not cross any threshold,
+          display a factual no-significant-conditions status rather than
+          inventing a notice. Thresholds need student review.
+
+        - Snow animation stage 1: ChatGPT added a separate array of
+          translucent snowflakes, sine-based side-to-side drift, and
+          live current/forecast snowfall intensity controls. These
+          snowflakes are drawn in the existing scene animation loop.
+          Temporary TEST snow-intensity and snowy-artwork controls
+          are clearly labeled and do not alter real weather data.
+          Student tested the feature and requested more flakes at
+          moderate/heavy intensity and wind-responsive snow movement.
+        - Snow animation stage 2: ChatGPT increased moderate/heavy
+          snow density and added rightward wind drift using the tested
+          rain wind-angle calculation, while preserving each flake's
+          individual sine motion and horizontal wrapping.
+          Student tested and confirmed the snow controls and drift.
+        - Cloud animation stage 1: ChatGPT added a moving transparent
+          clouds image over the stationary sky for partly cloudy scenes.
+          Updated seamless cloud artwork is repeated without mirroring;
+          the animation runs in the existing requestAnimationFrame loop.
+          A temporary partly-cloudy preview uses the existing wind
+          presets without changing live API data or original PNG files.
+          The student tested and confirmed this cloud animation.
+
+        - Fog animation stage 1: ChatGPT added a single cached, soft
+          semi-transparent mist texture built with Canvas gradients.
+          It drifts left to right and wraps seamlessly in the existing
+          requestAnimationFrame() loop when foggy is the selected
+          weather category. The foggy-artwork TEST toggle changes only
+          the scene preview, not the live API data. The student will
+          check the opacity, motion, and artwork layering in-browser.
+
+        - Fog animation stages 2 and 3: In response to the student's
+          feedback about faint mist and a moving straight edge, ChatGPT
+          added two cached mist textures with different densities and
+          CanvasPattern fills. The student confirmed the revised visual
+          worked, then requested slightly faster movement at low wind.
+          Calm-air artistic base speeds increased from 8/21 to 12/28
+          scene pixels/second (far/near). Wind multipliers unchanged.
+
+        - Storm lightning stage 1: ChatGPT added a short, fading artistic
+          lightning bolt and subtle sky illumination when the artwork is
+          stormy. A single existing requestAnimationFrame loop updates
+          flash timing. Random bolt points are generated once per flash,
+          not every frame. TEST: Stormy artwork and TEST: Lightning flash
+          now allow testing without changing live Open-Meteo readings.
+          Automatic flashes are skipped for reduced-motion preferences.
+          The student visually tested and approved lightning styling
+          and the revised faster fog, with no further changes requested.
+
+        - Temperature units stage 1: ChatGPT added a permanent °F/°C
+          display switch. All API temperatures remain stored in their
+          originally requested Fahrenheit units; a small conversion
+          function formats current, hourly, and next-day high/low
+          readings for display only. Changing the unit triggers no
+          API call and preserves the selected forecast day and the
+          current hourly timeline scroll position. Wind stays in mph.
+          Student verified the feature in Chrome.
+
+        - Release cleanup stage 1: After successful student testing,
+          ChatGPT removed temporary scene, rain, snow, wind, lightning,
+          and sample-notice controls and their JavaScript overrides.
+          updateAnimationInputs() now takes values only from the
+          selected day's stored forecast. A temporary Clear button was
+          added at this stage and later removed at the student's request.
+          Student confirmed the clean-interface version worked as expected.
+
+        - Cloud/rainy image update and image optimization: The student
+          supplied 16 revised PNG images, including a seamlessly tiling
+          cloud layer and bird-of-rainy-above25.png. ChatGPT preserved
+          all original PNGs and filenames, made optimized WebP copies,
+          and updated runtime image references to those WebP copies.
+          Cloud tiles repeat without mirroring. Rainy bird selection
+          changes at 25 mph only for rainy weather. Student confirmed the
+          revised imagery and transition worked as expected.
+
+        - Interface and accessibility stage 1: After student approval of
+          the cleaned UI, ChatGPT added Pause/Resume controls (later
+          removed by student request), keyboard focus and Left/Right
+          arrow support for the hourly timeline, and slightly larger
+          control targets. The student verified this stage in Chrome.
+
+        - Interface refinement stage 1: After student testing, removed
+          the Clear and Pause controls and their listeners/guard logic.
+          Kept the original city-search panel width, expanded its text
+          input, removed redundant success and timezone/date labels,
+          enlarged only Tomorrow's high/low values, and moved the
+          conditional notices panel below the hourly forecast. The
+          notices panel is hidden when no threshold is crossed. The
+          existing reduced-motion preference still disables automatic
+          lightning. The single Canvas animation loop is unchanged.
+
+        Sources to credit where applicable:
+        - Open-Meteo: https://open-meteo.com/en/docs
+       
+        ================================================================
+        */
+
+
+        // ============================================================
+        // TODAY/TOMORROW STAGE 1 — REUSE STORED CURRENT + HOURLY DATA
+        // One Canvas and one requestAnimationFrame() loop.
+        // The old modules remain unchanged and independently submitted.
+        // ============================================================
+
+        const sceneCanvas = document.querySelector("#scene-canvas");
+        const ctx = sceneCanvas.getContext("2d");
+        const sceneWidth = sceneCanvas.width;
+        const sceneHeight = sceneCanvas.height;
+        const weatherOutput = document.querySelector("#weather-output");
+        const sceneHeading = document.querySelector("#scene-heading");
+        const citySearchForm = document.querySelector("#city-search-form");
+        const cityInput = document.querySelector("#city-input");
+        const searchMessage = document.querySelector("#search-message");
+        const searchResults = document.querySelector("#search-results");
+        const todayButton = document.querySelector("#today-button");
+        const tomorrowButton = document.querySelector("#tomorrow-button");
+        const fahrenheitButton = document.querySelector("#fahrenheit-button");
+        const celsiusButton = document.querySelector("#celsius-button");
+        const hourlyTrack = document.querySelector("#hourly-track");
+        const hourlyHeading = document.querySelector("#hourly-heading");
+        const weatherNotices = document.querySelector("#weather-notices");
+        const noticesPanel = document.querySelector("#notices-panel");
+        const noticesHeading = document.querySelector("#notices-heading");
+
+        // PROVISIONAL artistic thresholds, not official warning criteria.
+        // Hourly rain and snow values describe one forecast hour.
+        const heavyRainThresholdMm = 7.5;
+        const heavySnowThresholdCm = 2.0;
+        const strongWindThresholdMph = 35;
+
+        const kilometersPerMile = 1.609344;
+        const pivotX = -15;
+        const pivotY = 563;
+
+        // Store the 16 optimized WebP filenames. Original PNGs with their exact names remain beside them in images/.
+        const imageNames = [
+            "clear-sunny background.webp", "bird-of-clear-sunny.webp",
+            "bird-of-clear-stormy-below25.webp", "bird-of-stormy.webp",
+            "partly-cloudy-full.webp", "sky-of-partly-cloudy.webp",
+            "clouds-of-partly-cloudy.webp", "overcast-background.webp",
+            "rainy-background.webp", "bird-of-rainy.webp",
+            "bird-of-rainy-above25.webp", "snowy-background.webp", "bird-of-snowy.webp",
+            "stormy-background.webp", "fogy-background.webp",
+            "bird-of-fogy.webp"
+        ];
+        const imageCache = {};
+        for (let i = 0; i < imageNames.length; i++) {
+            const fileName = imageNames[i];
+            const image = new Image();
+            image.src = `images/${fileName}`;
+            imageCache[fileName] = image;
+        }
+
+        // These variables describe the scene and its data separately.
+        let selectedCity = null;
+        let selectedDay = "today";
+        // Open-Meteo data stays in Fahrenheit. This only changes presentation.
+        let temperatureUnit = "F";
+        let storedWeatherData = null;
+        let currentWeather = null;
+        let weatherCategory = "clear";
+        let liveWindMph = null;
+        let windMph = 0;
+        let liveRainIntensity = "none";
+        let rainIntensity = "none";
+        let raindrops = [];
+        let liveSnowIntensity = "none";
+        let snowIntensity = "none";
+        let snowflakes = [];
+        // Cloud displacement is stored separately from time so changing
+        // wind presets never makes the entire layer suddenly jump.
+        let cloudOffsetX = 0;
+        // Two independent offsets let the near and far mist move
+        // at different rates, so density changes as they overlap.
+        let fogFarOffsetX = 0;
+        let fogOffsetX = 0;
+        // Storm lightning is a short-lived artistic drawing, not a forecast alert.
+        // We remember its remaining lifetime and the points of one bolt.
+        let lightningRemainingSeconds = 0;
+        let lightningTotalSeconds = 0.45;
+        let lightningWaitSeconds = 6;
+        let lightningPoints = [];
+        let lightningWasStormy = false;
+        // Reduced-motion preference continues to suppress automatic lightning.
+        // The main animation runs without a Pause/Resume user control.
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let animationSeconds = 0;
+        let previousFrameMilliseconds = null;
+        let latestRequestId = 0;
+        // Save each day's manually chosen scroll position for this city.
+        let todayTimelineScroll = 0;
+        let tomorrowTimelineScroll = 0;
+
+        // A beginner-friendly classification for Today's Open-Meteo code.
+        // Tomorrow's dominant-category calculation comes later.
+        function classifyWeatherCode(code) {
+            if (code === 95 || code === 96 || code === 99) {
+                return "stormy";
+            } else if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) {
+                return "snowy";
+            } else if (code === 51 || code === 53 || code === 55 || code === 56 || code === 57 ||
+                code === 61 || code === 63 || code === 65 || code === 66 || code === 67 ||
+                code === 80 || code === 81 || code === 82) {
+                return "rainy";
+            } else if (code === 45 || code === 48) {
+                return "foggy";
+            } else if (code === 3) {
+                return "overcast";
+            } else if (code === 2) {
+                return "partly cloudy";
+            } else {
+                return "clear";
+            }
+        }
+
+        function chooseBackgroundName(category) {
+            if (category === "rainy") {
+                return "rainy-background.webp";
+            } else if (category === "snowy") {
+                return "snowy-background.webp";
+            } else if (category === "stormy") {
+                return "stormy-background.webp";
+            } else if (category === "foggy") {
+                return "fogy-background.webp";
+            } else if (category === "overcast") {
+                return "overcast-background.webp";
+            } else if (category === "partly cloudy") {
+                // This is a fallback while the separate sky/cloud layers load.
+                return "partly-cloudy-full.webp";
+            } else {
+                return "clear-sunny background.webp";
+            }
+        }
+
+        function chooseBirdName(category, speedMph) {
+            if (category === "rainy") {
+                // The new wet-branch variant applies only to rainy scenes.
+                if (speedMph >= 25) {
+                    return "bird-of-rainy-above25.webp";
+                } else {
+                    return "bird-of-rainy.webp";
+                }
+            } else if (category === "snowy") {
+                return "bird-of-snowy.webp";
+            } else if (category === "foggy") {
+                return "bird-of-fogy.webp";
+            } else if (category === "stormy") {
+                return "bird-of-stormy.webp";
+            } else if (speedMph * kilometersPerMile >= 40) {
+                return "bird-of-stormy.webp";
+            } else {
+                return "bird-of-clear-stormy-below25.webp";
+            }
+        }
+
+        // Keep the four tested sway ranges from Front-End Module #2.
+        function getSwaySettings(speedMph) {
+            let amplitude;
+            let frequency;
+            if (speedMph === 0) {
+                amplitude = 1;
+                frequency = 0.15;
+            } else if (speedMph <= 10) {
+                amplitude = 2;
+                frequency = 0.20;
+            } else if (speedMph <= 25) {
+                amplitude = 4;
+                frequency = 0.28;
+            } else {
+                amplitude = 7;
+                frequency = 0.38;
+            }
+            return { amplitude: amplitude, frequency: frequency };
+        }
+
+        // The same 5–60 km/h rightward rain-tilt mapping as Module #1.
+        function getRainTiltRadians() {
+            const speedKmh = windMph * kilometersPerMile;
+            let degrees = 0;
+            if (speedKmh > 5) {
+                degrees = (speedKmh - 5) * 30 / 55;
+            }
+            if (degrees > 30) {
+                degrees = 30;
+            }
+            return degrees * Math.PI / 180;
+        }
+
+        function classifyRainAmount(amount) {
+            if (amount <= 0) {
+                return "none";
+            } else if (amount < 0.5) {
+                return "light";
+            } else if (amount < 2) {
+                return "moderate";
+            } else {
+                return "heavy";
+            }
+        }
+
+        // Forecast values are in mm per HOUR, not the current 15-minute interval.
+        // These thresholds are visual choices for the Tomorrow scene.
+        function classifyHourlyRainAmount(amount) {
+            if (amount <= 0) {
+                return "none";
+            } else if (amount < 1) {
+                return "light";
+            } else if (amount < 4) {
+                return "moderate";
+            } else {
+                return "heavy";
+            }
+        }
+
+        // Current snowfall is a 15-minute measurement (cm).
+        // These ranges control artistic density, not official severity.
+        function classifySnowAmount(amount) {
+            if (amount <= 0) {
+                return "none";
+            } else if (amount < 0.2) {
+                return "light";
+            } else if (amount < 0.8) {
+                return "moderate";
+            } else {
+                return "heavy";
+            }
+        }
+
+        // Hourly forecast snowfall is in cm per hour.
+        function classifyHourlySnowAmount(amount) {
+            if (amount <= 0) {
+                return "none";
+            } else if (amount < 0.8) {
+                return "light";
+            } else if (amount < 2.5) {
+                return "moderate";
+            } else {
+                return "heavy";
+            }
+        }
+
+        // Use the location's LOCAL ISO time strings from Open-Meteo.
+        // Comparing their date/hour parts avoids the viewer's timezone.
+        function getHourIndexes(hourly, dateString, startAtHour) {
+            const indexes = [];
+            for (let i = 0; i < hourly.time.length; i++) {
+                const forecastTime = hourly.time[i];
+                if (forecastTime.slice(0, 10) !== dateString) {
+                    continue;
+                }
+                if (startAtHour && forecastTime.slice(0, 13) < startAtHour) {
+                    continue;
+                }
+                indexes.push(i);
+            }
+            return indexes;
+        }
+
+        // Count weather categories (one vote per hour); the most frequent wins.
+        function getDominantCategory(hourly, indexes) {
+            const counts = {};
+            let winningCategory = "clear";
+            let winningCount = 0;
+            for (let i = 0; i < indexes.length; i++) {
+                const hourIndex = indexes[i];
+                const category = classifyWeatherCode(hourly.weather_code[hourIndex]);
+                if (!counts[category]) {
+                    counts[category] = 0;
+                }
+                counts[category] = counts[category] + 1;
+                if (counts[category] > winningCount) {
+                    winningCount = counts[category];
+                    winningCategory = category;
+                }
+            }
+            return winningCategory;
+        }
+
+        function formatHourLabel(timeString) {
+            const hour = Number(timeString.slice(11, 13));
+            const displayHour = hour % 12 || 12;
+            if (hour < 12) {
+                return `${displayHour} AM`;
+            } else {
+                return `${displayHour} PM`;
+            }
+        }
+
+        function getWeatherSymbol(category) {
+            if (category === "rainy") {
+                return "🌧";
+            } else if (category === "snowy") {
+                return "❄";
+            } else if (category === "stormy") {
+                return "⚡";
+            } else if (category === "foggy") {
+                return "≋";
+            } else if (category === "overcast") {
+                return "☁";
+            } else if (category === "partly cloudy") {
+                return "⛅";
+            } else {
+                return "☀";
+            }
+        }
+
+        // The API is requested in Fahrenheit; don't change the stored numbers.
+        // We convert them only when generating text for the page.
+        function convertTemperature(fahrenheitValue) {
+            if (temperatureUnit === "C") {
+                return (fahrenheitValue - 32) * 5 / 9;
+            }
+            return fahrenheitValue;
+        }
+
+        function formatTemperature(fahrenheitValue, decimalPlaces) {
+            const value = convertTemperature(fahrenheitValue);
+            return `${value.toFixed(decimalPlaces)}°${temperatureUnit}`;
+        }
+
+        // Rebuild only the display when the user changes units.
+        // Preserve scroll and selected day; do not request new weather data.
+        function selectTemperatureUnit(unit) {
+            if (unit === temperatureUnit) {
+                return;
+            }
+            temperatureUnit = unit;
+            fahrenheitButton.setAttribute("aria-pressed", String(unit === "F"));
+            celsiusButton.setAttribute("aria-pressed", String(unit === "C"));
+            if (storedWeatherData !== null) {
+                const savedScroll = hourlyTrack.scrollLeft;
+                renderSelectedDay();
+                hourlyTrack.scrollLeft = savedScroll;
+                if (selectedDay === "today") {
+                    todayTimelineScroll = savedScroll;
+                } else {
+                    tomorrowTimelineScroll = savedScroll;
+                }
+            }
+        }
+
+        function renderHourlyTimeline(hourly, indexes) {
+            hourlyTrack.textContent = "";
+            if (indexes.length === 0) {
+                const message = document.createElement("span");
+                message.className = "hourly-empty";
+                message.textContent = "No hourly forecasts available.";
+                hourlyTrack.appendChild(message);
+                return;
+            }
+            for (let i = 0; i < indexes.length; i++) {
+                const index = indexes[i];
+                const category = classifyWeatherCode(hourly.weather_code[index]);
+                const cell = document.createElement("div");
+                cell.className = "hour-cell";
+                cell.setAttribute("role", "listitem");
+                const accessibleUnit = temperatureUnit === "F" ? "Fahrenheit" : "Celsius";
+                cell.setAttribute("aria-label", `${formatHourLabel(hourly.time[index])}: ${category}, ${Math.round(convertTemperature(hourly.temperature_2m[index]))} degrees ${accessibleUnit}`);
+                const time = document.createElement("span");
+                time.className = "hour-time";
+                time.textContent = formatHourLabel(hourly.time[index]);
+                const symbol = document.createElement("span");
+                symbol.className = "hour-symbol";
+                symbol.setAttribute("aria-hidden", "true");
+                symbol.textContent = getWeatherSymbol(category);
+                const temp = document.createElement("span");
+                temp.className = "hour-temp";
+                temp.textContent = formatTemperature(hourly.temperature_2m[index], 0);
+                cell.appendChild(time);
+                cell.appendChild(symbol);
+                cell.appendChild(temp);
+                hourlyTrack.appendChild(cell);
+            }
+        }
+
+        // Identify forecast hours that meet one of our own notice rules.
+        // These are convenience notices, not official emergency alerts.
+        function meetsNoticeThreshold(hourly, index, noticeType) {
+            if (noticeType === "heavy-rain") {
+                return hourly.rain[index] + hourly.showers[index] >= heavyRainThresholdMm;
+            } else if (noticeType === "heavy-snow") {
+                return hourly.snowfall[index] >= heavySnowThresholdCm;
+            } else if (noticeType === "strong-wind") {
+                return hourly.wind_speed_10m[index] >= strongWindThresholdMph;
+            } else if (noticeType === "thunderstorm") {
+                return hourly.weather_code[index] === 95 ||
+                    hourly.weather_code[index] === 96 || hourly.weather_code[index] === 99;
+            }
+            return false;
+        }
+
+        // Return the hour at the END of a forecast interval. For example,
+        // the 2 PM through 5 PM forecast hours form a 2 PM–6 PM notice.
+        function formatNoticeEnd(timeString) {
+            const hour = Number(timeString.slice(11, 13));
+            if (hour === 23) {
+                return "12 AM (next day)";
+            }
+            const nextHour = String(hour + 1).padStart(2, "0");
+            return formatHourLabel(`${timeString.slice(0, 11)}${nextHour}:00`);
+        }
+
+        // Group consecutive hours above a threshold into one period.
+        // Save their original index so notices can be shown in time order.
+        function collectNoticePeriods(hourly, indexes, noticeType, label, notices) {
+            let periodStart = -1;
+            for (let i = 0; i <= indexes.length; i++) {
+                let active = false;
+                if (i < indexes.length) {
+                    active = meetsNoticeThreshold(hourly, indexes[i], noticeType);
+                }
+                if (active && periodStart === -1) {
+                    periodStart = i;
+                } else if (!active && periodStart !== -1) {
+                    notices.push({
+                        label: label,
+                        firstIndex: indexes[periodStart],
+                        lastIndex: indexes[i - 1]
+                    });
+                    periodStart = -1;
+                }
+            }
+        }
+
+        function renderWeatherNotices(hourly, indexes) {
+            noticesHeading.textContent = "Weather notices";
+            weatherNotices.textContent = "";
+            const notices = [];
+            // A no-notice result is valid only when forecast hours have
+            // the measurements needed to check all four notice types.
+            let missingMeasurements = indexes.length === 0;
+            for (let i = 0; i < indexes.length; i++) {
+                const index = indexes[i];
+                if (!Number.isFinite(hourly.rain[index]) ||
+                    !Number.isFinite(hourly.showers[index]) ||
+                    !Number.isFinite(hourly.snowfall[index]) ||
+                    !Number.isFinite(hourly.wind_speed_10m[index]) ||
+                    !Number.isFinite(hourly.weather_code[index])) {
+                    missingMeasurements = true;
+                }
+            }
+            collectNoticePeriods(hourly, indexes, "heavy-rain", "Heavy rain expected", notices);
+            collectNoticePeriods(hourly, indexes, "heavy-snow", "Heavy snow expected", notices);
+            collectNoticePeriods(hourly, indexes, "strong-wind", "Strong winds expected", notices);
+            collectNoticePeriods(hourly, indexes, "thunderstorm", "Thunderstorms expected", notices);
+            // Keep the display chronological, including overlapping events.
+            notices.sort(function (a, b) {
+                return a.firstIndex - b.firstIndex;
+            });
+            // A hidden notice panel takes up no space when there is nothing
+            // to flag. Missing measurements alone are not a weather notice;
+            // we do not claim that such unassessed conditions are safe.
+            noticesPanel.hidden = notices.length === 0;
+            if (notices.length === 0) {
+                return;
+            }
+            for (let i = 0; i < notices.length; i++) {
+                const notice = notices[i];
+                const startTime = formatHourLabel(hourly.time[notice.firstIndex]);
+                const endTime = formatNoticeEnd(hourly.time[notice.lastIndex]);
+                const item = document.createElement("li");
+                item.textContent = `${notice.label}: ${startTime}–${endTime}`;
+                weatherNotices.appendChild(item);
+            }
+            if (missingMeasurements) {
+                const caution = document.createElement("li");
+                caution.className = "no-notice";
+                caution.textContent = "Some forecast measurements are missing; additional notices may not appear.";
+                weatherNotices.appendChild(caution);
+            }
+        }
+
+        // Weather notices are optional; a neutral scene has none.
+        function renderActiveNotices(hourly, indexes) {
+            if (hourly === null) {
+                noticesPanel.hidden = true;
+                weatherNotices.textContent = "";
+            } else {
+                renderWeatherNotices(hourly, indexes);
+            }
+        }
+
+        function updateDayButtons() {
+            todayButton.setAttribute("aria-pressed", String(selectedDay === "today"));
+            tomorrowButton.setAttribute("aria-pressed", String(selectedDay === "tomorrow"));
+        }
+
+        // The API payload is kept in memory. Toggling days never fetches again.
+        function renderSelectedDay() {
+            updateDayButtons();
+            if (storedWeatherData === null) {
+                return;
+            }
+            const data = storedWeatherData;
+            const hourly = data.hourly;
+            const todayDate = data.daily.time[0];
+            const tomorrowDate = data.daily.time[1];
+            let indexes;
+            if (selectedDay === "today") {
+                indexes = getHourIndexes(hourly, todayDate, data.current.time.slice(0, 13));
+                const weather = data.current;
+                weatherCategory = classifyWeatherCode(weather.weather_code);
+                liveWindMph = Math.max(0, weather.wind_speed_10m);
+                liveRainIntensity = classifyRainAmount(weather.rain + weather.showers);
+                liveSnowIntensity = classifySnowAmount(weather.snowfall);
+                sceneHeading.textContent = selectedCity;
+                // Give today's temperature the same emphasis as Tomorrow's High / Low.
+                // Keep the label and the following weather details at their normal size.
+                weatherOutput.textContent = "Temperature: ";
+                const currentTemperatureValues = document.createElement("span");
+                currentTemperatureValues.className = "featured-temperature-values";
+                currentTemperatureValues.textContent = formatTemperature(weather.temperature_2m, 1);
+                weatherOutput.appendChild(currentTemperatureValues);
+                weatherOutput.appendChild(document.createTextNode(`
+Current time: ${weather.time.slice(11, 16)}
+Humidity: ${weather.relative_humidity_2m} %
+Rain + showers: ${(weather.rain + weather.showers).toFixed(2)} mm
+Wind: ${weather.wind_speed_10m} mph
+Weather category: ${weatherCategory}`));
+                hourlyHeading.textContent = "Today — remaining hours";
+            } else {
+                indexes = getHourIndexes(hourly, tomorrowDate, null);
+                weatherCategory = getDominantCategory(hourly, indexes);
+                let totalWind = 0;
+                let totalHumidity = 0;
+                let totalRain = 0;
+                let rainyHours = 0;
+                let rainForRainyHours = 0;
+                let snowyHours = 0;
+                let snowForSnowyHours = 0;
+                for (let i = 0; i < indexes.length; i++) {
+                    const index = indexes[i];
+                    totalWind = totalWind + hourly.wind_speed_10m[index];
+                    totalHumidity = totalHumidity + hourly.relative_humidity_2m[index];
+                    const hourRain = hourly.rain[index] + hourly.showers[index];
+                    totalRain = totalRain + hourRain;
+                    if (classifyWeatherCode(hourly.weather_code[index]) === "rainy") {
+                        rainyHours = rainyHours + 1;
+                        rainForRainyHours = rainForRainyHours + hourRain;
+                    }
+                    if (classifyWeatherCode(hourly.weather_code[index]) === "snowy") {
+                        snowyHours = snowyHours + 1;
+                        snowForSnowyHours = snowForSnowyHours + hourly.snowfall[index];
+                    }
+                }
+                // Use the mean forecast wind for the day, not the current wind.
+                liveWindMph = Math.max(0, totalWind / indexes.length);
+                liveRainIntensity = "none";
+                if (weatherCategory === "rainy" && rainyHours > 0) {
+                    liveRainIntensity = classifyHourlyRainAmount(rainForRainyHours / rainyHours);
+                }
+                liveSnowIntensity = "none";
+                if (weatherCategory === "snowy" && snowyHours > 0) {
+                    liveSnowIntensity = classifyHourlySnowAmount(snowForSnowyHours / snowyHours);
+                }
+                sceneHeading.textContent = selectedCity;
+                // Today's temperature and Tomorrow's high/low values share one style.
+                // All other weather details keep their original text size.
+                weatherOutput.textContent = "High / Low: ";
+                const highLowValues = document.createElement("span");
+                highLowValues.className = "featured-temperature-values";
+                highLowValues.textContent =
+                    `${formatTemperature(data.daily.temperature_2m_max[1], 0)} / ${formatTemperature(data.daily.temperature_2m_min[1], 0)}`;
+                weatherOutput.appendChild(highLowValues);
+                weatherOutput.appendChild(document.createTextNode(`
+Mean wind: ${liveWindMph.toFixed(1)} mph
+Mean humidity: ${Math.round(totalHumidity / indexes.length)} %
+Forecast rain + showers: ${totalRain.toFixed(2)} mm total
+Dominant weather: ${weatherCategory}`));
+                hourlyHeading.textContent = "Tomorrow — all 24 hours";
+            }
+            renderHourlyTimeline(hourly, indexes);
+            renderActiveNotices(hourly, indexes);
+            updateAnimationInputs();
+        }
+
+        function selectDay(day) {
+            if (day === selectedDay) {
+                return;
+            }
+            // Save the position BEFORE rebuilding the outgoing day.
+            if (selectedDay === "today") {
+                todayTimelineScroll = hourlyTrack.scrollLeft;
+            } else {
+                tomorrowTimelineScroll = hourlyTrack.scrollLeft;
+            }
+            selectedDay = day;
+            renderSelectedDay();
+            // Restore where the user last browsed on this day.
+            if (selectedDay === "today") {
+                hourlyTrack.scrollLeft = todayTimelineScroll;
+            } else {
+                hourlyTrack.scrollLeft = tomorrowTimelineScroll;
+            }
+        }
+
+        // Validate both days BEFORE replacing the previous city's scene.
+        function hasValidForecast(data) {
+            if (!data.current || !Number.isFinite(data.current.wind_speed_10m) ||
+                !Number.isFinite(data.current.rain) ||
+                !Number.isFinite(data.current.showers) ||
+                !Number.isFinite(data.current.weather_code) ||
+                !Number.isFinite(data.current.temperature_2m) ||
+                !Number.isFinite(data.current.relative_humidity_2m)) {
+                return false;
+            }
+            if (!data.hourly || !data.daily || !Array.isArray(data.daily.time) ||
+                data.daily.time.length < 2 || !Array.isArray(data.hourly.time)) {
+                return false;
+            }
+            const hourly = data.hourly;
+            const fields = ["temperature_2m", "weather_code", "rain", "showers", "snowfall", "wind_speed_10m", "relative_humidity_2m"];
+            for (let j = 0; j < fields.length; j++) {
+                if (!Array.isArray(hourly[fields[j]]) || hourly[fields[j]].length !== hourly.time.length) {
+                    return false;
+                }
+            }
+            if (!data.daily.temperature_2m_max || !data.daily.temperature_2m_min ||
+                !Number.isFinite(data.daily.temperature_2m_max[1]) ||
+                !Number.isFinite(data.daily.temperature_2m_min[1])) {
+                return false;
+            }
+            const indexes = getHourIndexes(hourly, data.daily.time[1], null);
+            if (indexes.length !== 24) {
+                return false;
+            }
+            for (let i = 0; i < indexes.length; i++) {
+                const index = indexes[i];
+                for (let j = 0; j < fields.length; j++) {
+                    if (!Number.isFinite(hourly[fields[j]][index])) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // Reuse the tested drop counts and speeds from Module #1.
+        function setRainIntensity(newIntensity) {
+            rainIntensity = newIntensity;
+            raindrops = [];
+            let count = 0;
+            let minSpeed = 0;
+            let maxSpeed = 0;
+            if (newIntensity === "light") {
+                count = 45;
+                minSpeed = 7;
+                maxSpeed = 12;
+            } else if (newIntensity === "moderate") {
+                count = 110;
+                minSpeed = 12;
+                maxSpeed = 20;
+            } else if (newIntensity === "heavy") {
+                count = 230;
+                minSpeed = 20;
+                maxSpeed = 31;
+            }
+            for (let i = 0; i < count; i++) {
+                const drop = {
+                    x: Math.random() * sceneWidth,
+                    y: Math.random() * sceneHeight,
+                    speed: minSpeed + Math.random() * (maxSpeed - minSpeed),
+                    length: 12 + Math.random() * 14,
+                    width: 0.6 + Math.random() * 0.7,
+                    opacity: 0.32 + Math.random() * 0.28
+                };
+                raindrops.push(drop);
+            }
+        }
+
+        // Create individual snowflakes, each with its own position and
+        // phase so their drifting does not look synchronized.
+        function setSnowIntensity(newIntensity) {
+            snowIntensity = newIntensity;
+            snowflakes = [];
+            let count = 0;
+            let minSpeed = 0;
+            let maxSpeed = 0;
+            if (newIntensity === "light") {
+                count = 45;
+                minSpeed = 1.2;
+                maxSpeed = 2.0;
+            } else if (newIntensity === "moderate") {
+                count = 125;
+                minSpeed = 1.8;
+                maxSpeed = 2.8;
+            } else if (newIntensity === "heavy") {
+                count = 230;
+                minSpeed = 2.5;
+                maxSpeed = 4.0;
+            }
+            for (let i = 0; i < count; i++) {
+                const flake = {
+                    x: Math.random() * sceneWidth,
+                    y: Math.random() * sceneHeight,
+                    speed: minSpeed + Math.random() * (maxSpeed - minSpeed),
+                    radius: 1.1 + Math.random() * 2.2,
+                    opacity: 0.38 + Math.random() * 0.40,
+                    driftStrength: 0.12 + Math.random() * 0.20,
+                    driftPhase: Math.random() * Math.PI * 2
+                };
+                snowflakes.push(flake);
+            }
+        }
+
+        // These animation values now come directly from the selected day.
+        // A neutral scene has no recorded wind, rain, or snowfall.
+        function updateAnimationInputs() {
+            if (liveWindMph === null) {
+                windMph = 0;
+            } else {
+                windMph = liveWindMph;
+            }
+            if (liveRainIntensity !== rainIntensity) {
+                setRainIntensity(liveRainIntensity);
+            }
+            if (liveSnowIntensity !== snowIntensity) {
+                setSnowIntensity(liveSnowIntensity);
+            }
+        }
+
+        function drawRaindrops() {
+            const tilt = getRainTiltRadians();
+            const drift = Math.tan(tilt);
+            for (let i = 0; i < raindrops.length; i++) {
+                const drop = raindrops[i];
+                drop.y = drop.y + drop.speed;
+                drop.x = drop.x + drop.speed * drift;
+                ctx.beginPath();
+                ctx.strokeStyle = `rgba(232, 238, 243, ${drop.opacity})`;
+                ctx.lineWidth = drop.width;
+                ctx.lineCap = "round";
+                ctx.moveTo(drop.x, drop.y);
+                ctx.lineTo(drop.x + Math.sin(tilt) * drop.length,
+                    drop.y + Math.cos(tilt) * drop.length);
+                ctx.stroke();
+                if (drop.x > sceneWidth) {
+                    drop.x = drop.x - sceneWidth;
+                }
+                if (drop.y > sceneHeight) {
+                    drop.y = -drop.length;
+                    drop.x = Math.random() * sceneWidth;
+                }
+            }
+        }
+
+        function drawSnowflakes(timeSeconds) {
+            // Reuse rain's wind mapping: calm = vertical overall,
+            // stronger wind = more rightward travel, capped at 30°.
+            // Small sine movements remain independent for each flake.
+            const windDrift = Math.tan(getRainTiltRadians());
+            for (let i = 0; i < snowflakes.length; i++) {
+                const flake = snowflakes[i];
+                const gentleDrift = Math.sin(timeSeconds * 1.8 + flake.driftPhase) * flake.driftStrength;
+                flake.x = flake.x + gentleDrift + flake.speed * windDrift;
+                flake.y = flake.y + flake.speed;
+                ctx.beginPath();
+                ctx.fillStyle = `rgba(246, 249, 253, ${flake.opacity})`;
+                ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                ctx.fill();
+                if (flake.x < -flake.radius) {
+                    flake.x = sceneWidth + flake.radius;
+                } else if (flake.x > sceneWidth + flake.radius) {
+                    flake.x = -flake.radius;
+                }
+                if (flake.y > sceneHeight + flake.radius) {
+                    flake.y = -flake.radius;
+                    flake.x = Math.random() * sceneWidth;
+                }
+            }
+        }
+
+        // The revised cloud artwork (optimized to WebP) has seamless horizontal edges.
+        // Draw identical copies next to each other without mirroring.
+        function drawMovingClouds() {
+            const cloudsImage = imageCache["clouds-of-partly-cloudy.webp"];
+            if (!cloudsImage.complete || cloudsImage.naturalWidth === 0) {
+                return;
+            }
+            for (let tile = -2; tile <= 2; tile++) {
+                const x = tile * sceneWidth + cloudOffsetX;
+                if (x >= sceneWidth || x + sceneWidth <= 0) {
+                    continue; // Skip copies outside the visible scene.
+                }
+                ctx.drawImage(cloudsImage, x, 0, sceneWidth, sceneHeight);
+            }
+        }
+
+        // FOG STAGE 2: Cache two mist textures ONCE, not per frame.
+        // Each wisp is a stretched radial gradient: dense in the center,
+        // gradually transparent at its edge. Differing opacities and
+        // sizes give the fog visible patches instead of a uniform veil.
+        const farFogTexture = document.createElement("canvas");
+        farFogTexture.width = sceneWidth;
+        farFogTexture.height = sceneHeight;
+        const farFogCtx = farFogTexture.getContext("2d");
+        const nearFogTexture = document.createElement("canvas");
+        nearFogTexture.width = sceneWidth;
+        nearFogTexture.height = sceneHeight;
+        const nearFogCtx = nearFogTexture.getContext("2d");
+
+        function addFogWisp(textureCtx, centerX, centerY, radiusX, radiusY, opacity, color) {
+            // Repeat gradients on either side of the texture too.
+            // This makes its LEFT edge match its RIGHT edge.
+            for (let copy = -1; copy <= 1; copy++) {
+                textureCtx.save();
+                textureCtx.translate(centerX + copy * sceneWidth, centerY);
+                textureCtx.scale(radiusX, radiusY);
+                const mist = textureCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
+                mist.addColorStop(0, `rgba(${color}, ${opacity})`);
+                mist.addColorStop(0.35, `rgba(${color}, ${opacity * 0.78})`);
+                mist.addColorStop(0.70, `rgba(${color}, ${opacity * 0.28})`);
+                mist.addColorStop(1, `rgba(${color}, 0)`);
+                textureCtx.fillStyle = mist;
+                textureCtx.fillRect(-1, -1, 2, 2);
+                textureCtx.restore();
+            }
+        }
+
+        // Wide distant mist: softer, cooler, and slower.
+        addFogWisp(farFogCtx, 60, 285, 440, 175, 0.29, "225, 237, 245");
+        addFogWisp(farFogCtx, 690, 735, 445, 220, 0.31, "225, 237, 245");
+        addFogWisp(farFogCtx, 1280, 350, 465, 165, 0.33, "225, 237, 245");
+        addFogWisp(farFogCtx, 1520, 840, 380, 135, 0.22, "225, 237, 245");
+
+        // Distinct foreground wisps: brighter, denser, and faster.
+        addFogWisp(nearFogCtx, 210, 515, 330, 155, 0.53, "251, 252, 253");
+        addFogWisp(nearFogCtx, 610, 825, 440, 165, 0.39, "251, 252, 253");
+        addFogWisp(nearFogCtx, 1020, 380, 310, 140, 0.55, "251, 252, 253");
+        addFogWisp(nearFogCtx, 1440, 605, 385, 165, 0.56, "251, 252, 253");
+        addFogWisp(nearFogCtx, 1250, 160, 260, 110, 0.29, "251, 252, 253");
+
+        // CanvasPattern draws each repeating texture as ONE continuous
+        // fill. This avoids a moving straight edge at the join between
+        // two separately composited drawImage copies.
+        const farFogPattern = ctx.createPattern(farFogTexture, "repeat");
+        const nearFogPattern = ctx.createPattern(nearFogTexture, "repeat");
+
+        function drawFogPattern(pattern, offsetX) {
+            const wholePixelOffset = Math.round(offsetX);
+            ctx.save();
+            ctx.translate(wholePixelOffset, 0);
+            ctx.fillStyle = pattern;
+            ctx.fillRect(-wholePixelOffset, 0, sceneWidth, sceneHeight);
+            ctx.restore();
+        }
+
+        function drawFogOverlay() {
+            // Light base haze plus two shifting textures: visibility
+            // varies across the scene, while the bird stays readable.
+            ctx.fillStyle = "rgba(224, 233, 240, 0.04)";
+            ctx.fillRect(0, 0, sceneWidth, sceneHeight);
+            drawFogPattern(farFogPattern, fogFarOffsetX);
+            drawFogPattern(nearFogPattern, fogOffsetX);
+        }
+
+        // STORM LIGHTNING STAGE 1: Choose one bolt ONCE when a flash starts.
+        // Its shape stays fixed while the 0.45-second flash fades. This avoids
+        // jittering random points on every animation frame.
+        function triggerLightningFlash() {
+            lightningPoints = [];
+            let x = sceneWidth * (0.50 + Math.random() * 0.10);
+            let y = sceneHeight * 0.08;
+            lightningPoints.push({ x: x, y: y });
+            for (let i = 0; i < 8; i++) {
+                x = x + (Math.random() - 0.5) * 95;
+                x = Math.max(sceneWidth * 0.43, Math.min(sceneWidth * 0.68, x));
+                y = y + sceneHeight * 0.069;
+                lightningPoints.push({ x: x, y: y });
+            }
+            lightningTotalSeconds = 0.45;
+            lightningRemainingSeconds = lightningTotalSeconds;
+            lightningWaitSeconds = 8 + Math.random() * 8;
+        }
+
+        function updateLightning(deltaSeconds, sceneCategory) {
+            if (sceneCategory !== "stormy") {
+                // No flashes or accumulated timer outside the stormy artwork.
+                lightningRemainingSeconds = 0;
+                lightningWasStormy = false;
+                return;
+            }
+            if (!lightningWasStormy) {
+                lightningWasStormy = true;
+                lightningWaitSeconds = 6; // First automatic flash comes later.
+            }
+            if (lightningRemainingSeconds > 0) {
+                lightningRemainingSeconds = Math.max(0, lightningRemainingSeconds - deltaSeconds);
+            } else if (!reduceMotion) {
+                lightningWaitSeconds = lightningWaitSeconds - deltaSeconds;
+                if (lightningWaitSeconds <= 0) {
+                    triggerLightningFlash();
+                }
+            }
+        }
+
+        function drawLightning() {
+            if (lightningRemainingSeconds <= 0 || lightningPoints.length === 0) {
+                return;
+            }
+            const fade = lightningRemainingSeconds / lightningTotalSeconds;
+            ctx.save();
+            // A modest sky illumination, deliberately not a white strobe.
+            ctx.fillStyle = `rgba(213, 230, 245, ${0.12 * fade})`;
+            ctx.fillRect(0, 0, sceneWidth, sceneHeight);
+
+            // Two passes: a translucent halo and a thin bright core.
+            // Position the bolt in open sky between the bird and the desktop panels.
+            for (let pass = 0; pass < 2; pass++) {
+                ctx.beginPath();
+                ctx.moveTo(lightningPoints[0].x, lightningPoints[0].y);
+                for (let i = 1; i < lightningPoints.length; i++) {
+                    ctx.lineTo(lightningPoints[i].x, lightningPoints[i].y);
+                }
+                // One smaller branch splits away from the main bolt.
+                const branchStart = lightningPoints[4];
+                ctx.moveTo(branchStart.x, branchStart.y);
+                ctx.lineTo(branchStart.x + 85, branchStart.y + 50);
+                ctx.lineTo(branchStart.x + 138, branchStart.y + 130);
+                ctx.lineJoin = "round";
+                ctx.lineCap = "round";
+                if (pass === 0) {
+                    ctx.lineWidth = 14;
+                    ctx.shadowBlur = 22;
+                    ctx.shadowColor = `rgba(159, 205, 255, ${0.5 * fade})`;
+                    ctx.strokeStyle = `rgba(164, 205, 242, ${0.38 * fade})`;
+                } else {
+                    ctx.lineWidth = 2.6;
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = `rgba(240, 248, 255, ${0.75 * fade})`;
+                    ctx.strokeStyle = `rgba(244, 250, 255, ${0.90 * fade})`;
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // ONE animation loop for artwork, bird, clouds, rain, snow, fog, and lightning.
+        function animateScene(timeMilliseconds) {
+            let deltaSeconds = 0;
+            if (previousFrameMilliseconds !== null) {
+                // Cap elapsed time after tab switching so the layer
+                // doesn't suddenly jump several seconds forward.
+                deltaSeconds = Math.min(0.1, (timeMilliseconds - previousFrameMilliseconds) / 1000);
+            }
+            previousFrameMilliseconds = timeMilliseconds;
+            // One continuously running clock for all approved effects.
+            animationSeconds = animationSeconds + deltaSeconds;
+            const seconds = animationSeconds;
+            // 0 mph = stationary clouds; wind controls only speed, not direction.
+            const cloudSpeed = Math.max(0, windMph) * 1.6;
+            cloudOffsetX = (cloudOffsetX + cloudSpeed * deltaSeconds) % sceneWidth;
+            // Far mist moves slowly; near mist moves faster, both rightward.
+            // Overlap changes as offsets differ, creating natural-looking
+            // density variation. Speeds are artistic, not measured fog flow.
+            // Faster motion even in calm air; wind multipliers stay unchanged.
+            const farFogSpeed = 12 + Math.max(0, windMph) * 0.35;
+            const nearFogSpeed = 28 + Math.max(0, windMph) * 0.9;
+            fogFarOffsetX = (fogFarOffsetX + farFogSpeed * deltaSeconds) % sceneWidth;
+            fogOffsetX = (fogOffsetX + nearFogSpeed * deltaSeconds) % sceneWidth;
+            ctx.clearRect(0, 0, sceneWidth, sceneHeight);
+
+            const sceneCategory = weatherCategory;
+            updateLightning(deltaSeconds, sceneCategory);
+            const backgroundName = chooseBackgroundName(sceneCategory);
+            const backgroundImage = imageCache[backgroundName];
+            if (sceneCategory === "partly cloudy") {
+                const skyImage = imageCache["sky-of-partly-cloudy.webp"];
+                const cloudsImage = imageCache["clouds-of-partly-cloudy.webp"];
+                if (skyImage.complete && skyImage.naturalWidth > 0 &&
+                    cloudsImage.complete && cloudsImage.naturalWidth > 0) {
+                    ctx.drawImage(skyImage, 0, 0, sceneWidth, sceneHeight);
+                    drawMovingClouds();
+                } else if (backgroundImage.complete && backgroundImage.naturalWidth > 0) {
+                    ctx.drawImage(backgroundImage, 0, 0, sceneWidth, sceneHeight);
+                }
+            } else if (backgroundImage.complete && backgroundImage.naturalWidth > 0) {
+                ctx.drawImage(backgroundImage, 0, 0, sceneWidth, sceneHeight);
+            }
+            // Put lightning behind the bird, not on top of its branch.
+            if (sceneCategory === "stormy") {
+                drawLightning();
+            }
+
+            const birdName = chooseBirdName(sceneCategory, windMph);
+            const birdImage = imageCache[birdName];
+            if (birdImage.complete && birdImage.naturalWidth > 0) {
+                const sway = getSwaySettings(windMph);
+                const degrees = Math.sin(seconds * 2 * Math.PI * sway.frequency) * sway.amplitude;
+                const radians = degrees * Math.PI / 180;
+                ctx.save();
+                ctx.translate(pivotX, pivotY);
+                ctx.rotate(radians);
+                ctx.drawImage(birdImage, 0, -pivotY);
+                ctx.restore();
+            }
+            // Fog is a light foreground layer; rain and snow stay visible
+            // above it, and the bird remains distinguishable beneath it.
+            if (sceneCategory === "foggy") {
+                drawFogOverlay();
+            }
+            drawSnowflakes(seconds);
+            drawRaindrops();
+            requestAnimationFrame(animateScene);
+        }
+
+        // The geocoding service converts a typed
+        // city name into matching locations with latitude/longitude.
+        function showSearchMessage(message, isError) {
+            searchMessage.textContent = message;
+            if (isError) {
+                searchMessage.className = "error";
+            } else {
+                searchMessage.className = "";
+            }
+        }
+
+        function clearLocationMatches() {
+            searchResults.textContent = "";
+        }
+
+        function formatLocationName(location) {
+            let description = location.name;
+            if (location.admin1) {
+                description = `${description}, ${location.admin1}`;
+            }
+            if (location.country) {
+                description = `${description}, ${location.country}`;
+            }
+            return description;
+        }
+
+        function displayLocationMatches(locations, searchId) {
+            clearLocationMatches();
+            let validMatches = 0;
+            for (let i = 0; i < locations.length; i++) {
+                const location = locations[i];
+                if (!Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) {
+                    continue;
+                }
+                const item = document.createElement("li");
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = formatLocationName(location);
+                button.addEventListener("click", function () {
+                    // Ignore a result from a superseded search.
+                    if (searchId !== latestRequestId) {
+                        return;
+                    }
+                    latestRequestId = latestRequestId + 1;
+                    loadWeatherForLocation(location, latestRequestId);
+                });
+                item.appendChild(button);
+                searchResults.appendChild(item);
+                validMatches = validMatches + 1;
+            }
+            if (validMatches === 0) {
+                showSearchMessage("No matching locations found. Try another name.", true);
+            } else {
+                showSearchMessage("Choose the correct location from the list.", false);
+            }
+        }
+
+        function searchForCity(event) {
+            event.preventDefault();
+            // Each new search invalidates older geocoding/weather replies.
+            latestRequestId = latestRequestId + 1;
+            const searchId = latestRequestId;
+            const cityName = cityInput.value.trim();
+            clearLocationMatches();
+            if (cityName.length < 2) {
+                showSearchMessage("Enter at least two letters.", true);
+                return;
+            }
+            showSearchMessage(`Searching for ${cityName}…`, false);
+            const geocodingUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=10&language=en&format=json`;
+            fetch(geocodingUrl)
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error(`Location search failed: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (searchId !== latestRequestId) {
+                        return;
+                    }
+                    if (!data.results || data.results.length === 0) {
+                        showSearchMessage("No matching locations found. Try another name.", true);
+                        return;
+                    }
+                    displayLocationMatches(data.results, searchId);
+                })
+                .catch(function (error) {
+                    if (searchId !== latestRequestId) {
+                        return;
+                    }
+                    showSearchMessage("City search failed. Try again.", true);
+                    console.log("Geocoding error:", error);
+                });
+        }
+
+        // If a weather fetch fails because of a temporary network issue,
+        // try the same request once more. An outdated search must never retry.
+        function fetchWeatherWithRetry(url, requestId) {
+            return fetch(url).catch(function (error) {
+                if (requestId !== latestRequestId) {
+                    throw error;
+                }
+                console.log("First Open-Meteo connection failed; retrying once:", error);
+                showSearchMessage("Weather connection failed. Retrying once…", false);
+                return fetch(url);
+            });
+        }
+
+        // Only replace the old city's weather after a successful request.
+        function loadWeatherForLocation(location, weatherRequestId) {
+            const placeName = formatLocationName(location);
+            showSearchMessage(`Loading weather for ${placeName}…`, false);
+            const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,relative_humidity_2m,rain,showers,snowfall,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,rain,showers,snowfall,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
+            fetchWeatherWithRetry(weatherUrl, weatherRequestId)
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error(`Weather request failed: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (weatherRequestId !== latestRequestId) {
+                        return;
+                    }
+                    if (!hasValidForecast(data)) {
+                        throw new Error("Required current/hourly/daily measurements are missing.");
+                    }
+                    selectedCity = placeName;
+                    storedWeatherData = data;
+                    currentWeather = data.current;
+                    // A NEW successfully loaded city starts at the first relevant hour.
+                    // Today begins with its current hour; Tomorrow begins at midnight.
+                    todayTimelineScroll = 0;
+                    tomorrowTimelineScroll = 0;
+                    renderSelectedDay(); // Preserve the selected day itself.
+                    hourlyTrack.scrollLeft = 0;
+                    clearLocationMatches();
+                    showSearchMessage("", false); // City is already identified in the weather panel.
+                })
+                .catch(function (error) {
+                    if (weatherRequestId !== latestRequestId) {
+                        return;
+                    }
+                    // Keep the previous successfully displayed city/scene.
+                    showSearchMessage(`Could not load ${placeName}'s weather. Try again.`, true);
+                    console.log("Open-Meteo error:", error);
+                });
+        }
+
+        hourlyTrack.addEventListener("keydown", function (event) {
+            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                event.preventDefault(); // Keep arrow keys within the timeline.
+                if (event.key === "ArrowRight") {
+                    hourlyTrack.scrollLeft = hourlyTrack.scrollLeft + 80;
+                } else {
+                    hourlyTrack.scrollLeft = hourlyTrack.scrollLeft - 80;
+                }
+            }
+        });
+
+        fahrenheitButton.addEventListener("click", function () {
+            selectTemperatureUnit("F");
+        });
+        celsiusButton.addEventListener("click", function () {
+            selectTemperatureUnit("C");
+        });
+        todayButton.addEventListener("click", function () {
+            selectDay("today");
+        });
+        tomorrowButton.addEventListener("click", function () {
+            selectDay("tomorrow");
+        });
+        citySearchForm.addEventListener("submit", searchForCity);
+        updateDayButtons();
+        updateAnimationInputs();
+        requestAnimationFrame(animateScene);
+    </script>
+</body>
+
+</html>
