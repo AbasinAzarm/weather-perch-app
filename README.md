@@ -1,4 +1,4 @@
-# Artistic Weather Experience
+# Weather Perch - Artistic Weather Experience
 
 **DTC 477 — Final Project**  
 **Abasin Azarm**
@@ -11,7 +11,6 @@ I wanted the application to be artistic but also useful. The animated scene is t
 
 **Live website:** https://dtc-wsuv.org/aazarm25/weather-perch-app/  
 **GitHub repository:** https://github.com/AbasinAzarm/weather-perch-app
-
 
 ## How to use the application
 
@@ -62,44 +61,29 @@ The main technical parts of the final application are:
 - **DOM events and updates:** city search, Today/Tomorrow selection, temperature conversion, and the horizontally scrolling hourly timeline.
 - **Error handling:** invalid searches, retrying a failed weather request once, and preventing older searches from replacing newer results.
 
-The published website is a static HTML/CSS/JavaScript project and does not require a build system or package installation.
 
-```text
-index.html          Main page, styles, and JavaScript
-images/             16 optimized WebP images used by the website
-README.md           Project overview and documentation
-```
+## Weather Data and Artistic Limitations
 
-The original PNG artwork is kept separately as a development backup. The website loads the smaller WebP files so the images transfer more efficiently.
+Weather availability depends on Open-Meteo and the user's internet connection. Not every animated condition can be observed on demand using live weather. The animations are artistic interpretations of real weather data; their movement responds to wind speed but does not necessarily follow the actual wind direction.
 
-## Running the project
-
-Open `index.html` using a local development server such as the **Live Server** extension in VS Code, or visit the published GitHub Pages URL. An internet connection is required to retrieve live weather data from Open-Meteo. Keep the `images` folder next to `index.html` and preserve the existing asset filenames.
-
-## Development, testing, and limitations
-
-I developed the application in stages, testing each new feature before proceeding. Tests included city searches for Paris and Tokyo; the Today/Tomorrow timeline; temperature conversion; different wind and precipitation conditions; cloud, fog, and lightning movement; bird-image selection; and interface changes. Temporary simulation controls were useful during development, but they were removed from the final version so visitors see real weather data only.
-
-The interface was reviewed at desktop and mobile widths. The hourly timeline can be scrolled horizontally, including with the keyboard. The actual published GitHub Pages site still needs to be checked after deployment.
-
-Weather availability depends on Open-Meteo and the user's internet connection. Not every animated condition can be observed on demand using live weather. The art direction is illustrative: for example, the animated rain, snow, clouds, and fog move left to right in response to wind speed rather than following the API's compass wind direction.
 
 ## AI assistance and my contribution
 
-I used **ChatGPT with JS Mentor Pro** throughout development. AI helped organize the JavaScript logic, generate and explain code for API requests and Canvas animations, troubleshoot problems, revise the interface, optimize images, and prepare documentation. The application was not written entirely by me without assistance.
+I used **ChatGPT with JS Mentor Pro** throughout development. AI helped organize the JavaScript logic, generate and explain code for API requests and Canvas animations, troubleshoot problems, revise the interface, and optimize images. ChatGPT generated the executable code based on my instructions, design decisions, and feedback.
 
-The collaboration was also part of how I learned JavaScript. For each stage, ChatGPT explained what the new code did, how it worked, and why it was needed, then asked understanding questions related to the code. I reviewed those explanations, answered the questions, ran the application in my browser, reported problems, and decided how the features should behave. I developed the original concept, directed the artwork and design decisions, selected animation rules, evaluated the results, and requested changes when something did not work or look right.
+The collaboration was also part of my process of learning JavaScript. At each stage, ChatGPT explained what the new code did, how it worked, and why it was needed, then asked questions to check my understanding of the code. I reviewed those explanations, answered the questions, ran the application in my browser, reported problems, and decided how the features should behave. I developed the original concept, directed the artwork and design decisions, selected animation rules, evaluated the results, and requested changes when something did not work or look right.
 
-The two Front-End Modules followed the same approach: AI helped with implementation and explanations, while I tested the experiments, assessed their behavior, and made decisions about revisions. The final project combined what I had tested and learned in those modules.
+## ChatGPT/JS-Mentor Pro Link
 
-**Development conversation / AI-use record:**   https://chatgpt.com/share/6b0b564f-e1d8-83e8-aa11-51ee8dff96d5
+https://chatgpt.com/share/6b0b564f-e1d8-83e8-aa11-51ee8dff96d5
+
 
 ## Sources and asset credits
 
 - **Weather data and geocoding:** [Open-Meteo](https://open-meteo.com/) — [API documentation](https://open-meteo.com/en/docs).
-- **Artwork:** Weather backgrounds and bird/branch variations were generated and revised using AI image-generation tools under my creative direction. I selected, edited, and refined the artwork for this project. The final website uses optimized WebP copies of those assets.
-- **Code and writing assistance:** ChatGPT / JS Mentor Pro, as described above. The development conversation or export should be included with the class's AI-use disclosure.
 
----
+- **Artwork:** Weather backgrounds and bird/branch variations were generated and revised using ChatGPT under my creative direction. I selected, edited, and refined the artwork for this project. 
 
-*Prepared for the DTC 477 final project. 
+## Code and writing assistance
+ChatGPT / JS Mentor Pro, as described above. 
+
