@@ -1064,14 +1064,14 @@
                 amplitude = 1;
                 frequency = 0.15;
             } else if (speedMph <= 10) {
-                amplitude = 2;
-                frequency = 0.20;
+                amplitude = 3;
+                frequency = 0.25;
             } else if (speedMph <= 25) {
-                amplitude = 4;
-                frequency = 0.28;
+                amplitude = 6;
+                frequency = 0.35;
             } else {
-                amplitude = 7;
-                frequency = 0.38;
+                amplitude = 9;
+                frequency = 0.50;
             }
             return { amplitude: amplitude, frequency: frequency };
         }
