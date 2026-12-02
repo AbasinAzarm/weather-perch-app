@@ -1057,23 +1057,29 @@
         }
 
 
+
         function getSwaySettings(speedMph) {
+            const wind = Math.max(0, speedMph);
             let amplitude;
             let frequency;
-            if (speedMph === 0) {
-                amplitude = 1;
-                frequency = 0.15;
-            } else if (speedMph <= 10) {
-                amplitude = 3;
-                frequency = 0.25;
-            } else if (speedMph <= 25) {
-                amplitude = 6;
-                frequency = 0.35;
+
+            if (wind <= 10) {
+                const ratio = wind / 10;
+                amplitude = 1 + (3 - 1) * ratio;
+                frequency = 0.15 + (0.25 - 0.15) * ratio;
+
+            } else if (wind <= 25) {
+                const ratio = (wind - 10) / 15;
+                amplitude = 3 + (6 - 3) * ratio;
+                frequency = 0.25 + (0.35 - 0.25) * ratio;
+
             } else {
-                amplitude = 9;
-                frequency = 0.50;
+                const ratio = Math.min((wind - 25) / 15, 1);
+                amplitude = 6 + (9 - 6) * ratio;
+                frequency = 0.35 + (0.50 - 0.35) * ratio;
             }
-            return { amplitude: amplitude, frequency: frequency };
+
+            return { amplitude, frequency };
         }
 
 
@@ -1807,7 +1813,6 @@ Dominant weather: ${weatherCategory}`));
             }
             ctx.restore();
         }
-
 
         function animateScene(timeMilliseconds) {
             let deltaSeconds = 0;
