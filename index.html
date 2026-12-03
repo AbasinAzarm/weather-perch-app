@@ -1063,30 +1063,47 @@
         }
 
 
-
         function getSwaySettings(speedMph) {
-            const wind = Math.max(0, speedMph);
-            let amplitude;
-            let frequency;
 
-            if (wind <= 10) {
-                const ratio = wind / 10;
-                amplitude = 1 + (3 - 1) * ratio;
-                frequency = 0.15 + (0.25 - 0.15) * ratio;
+            // Wind speed, amplitude, movements per minute
+            const points = [
+                [0, 1, 6],
+                [5, 2, 12],
+                [10, 3.5, 20],
+                [15, 5, 28],
+                [20, 7, 36],
+                [25, 9, 44],
+                [40, 9, 56],
+                [60, 9, 64]
+            ];
 
-            } else if (wind <= 25) {
-                const ratio = (wind - 10) / 15;
-                amplitude = 3 + (6 - 3) * ratio;
-                frequency = 0.25 + (0.35 - 0.25) * ratio;
+            // Keep wind speed within the animation limits.
+            const speed = Math.max(0, Math.min(speedMph, 60));
 
-            } else {
-                const ratio = Math.min((wind - 25) / 15, 1);
-                amplitude = 6 + (9 - 6) * ratio;
-                frequency = 0.35 + (0.50 - 0.35) * ratio;
+            for (let i = 1; i < points.length; i++) {
+
+                if (speed <= points[i][0]) {
+
+                    const lower = points[i - 1];
+                    const upper = points[i];
+
+                    const ratio = (speed - lower[0]) /
+                        (upper[0] - lower[0]);
+
+                    const amplitude = lower[1] +
+                        (upper[1] - lower[1]) * ratio;
+
+                    const frequency = (
+                        lower[2] + (upper[2] - lower[2]) * ratio
+                    ) / 60;
+
+                    return { amplitude, frequency };
+                }
             }
-
-            return { amplitude, frequency };
         }
+
+
+
 
 
         function getRainTiltRadians() {
