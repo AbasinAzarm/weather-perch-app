@@ -25,15 +25,18 @@
 
         main {
             max-width: 1260px;
-            padding: 26px 16px 45px;
+            padding: 9px 16px 45px;
             margin: auto;
         }
 
         h1 {
             font-weight: 550;
             font-size: clamp(1.55rem, 3vw, 2.4rem);
-            margin: 0 0 8px;
+            margin: 0 0 1px;
+            color: #E0762F;
         }
+
+
 
         .intro {
             color: #c1d0da;
@@ -87,6 +90,27 @@
             min-height: 0;
             overflow-y: auto;
         }
+
+
+
+        .weather-overlay.weather-loaded {
+            animation: weatherHighlight 6s ease-out;
+        }
+
+        @keyframes weatherHighlight {
+            from {
+                border-color: #E0762F;
+                box-shadow: 0 0 0 2px #E0762F,
+                    0 0 15px rgba(224, 118, 47, .85);
+            }
+
+            to {
+                border-color: rgba(255, 255, 255, .25);
+                box-shadow: 0 0 0 transparent;
+            }
+        }
+
+
 
         .day-panel {
             display: flex;
@@ -271,18 +295,30 @@
             top: 14px;
             left: 14px;
             width: min(34%, 370px);
-            padding: 13px;
+            padding: 11px 13px;
             background: rgba(13, 26, 40, .82);
             border: 1px solid rgba(255, 255, 255, .25);
             border-radius: 8px;
             z-index: 5;
         }
 
-        .city-search-panel label {
-            display: block;
-            font-weight: 650;
-            margin-bottom: 7px;
+        #city-search-form input,
+        #city-search-form button {
+            height: 40px;
+            font-size: .86rem;
+            padding: 7px 9px;
         }
+
+        #city-input::placeholder {
+            font-size: .75rem;
+            color: #68747d;
+            opacity: 1;
+        }
+
+        #search-results:empty {
+            display: none;
+        }
+
 
         .city-search-panel form {
             display: flex;
@@ -417,27 +453,23 @@
 <body>
     <main>
         <h1>Weather Perch</h1>
-        <p class="intro">Explore the weather through animated artwork.</p>
         <section aria-label="Animated weather scene">
             <div class="scene-shell">
                 <div class="scene-visual">
                     <canvas id="scene-canvas" width="1670" height="942"
                         aria-label="Illustrated landscape with a swaying bird and weather effects, including rain, snow, fog, and lightning"></canvas>
                 </div>
+
                 <div class="city-search-panel">
                     <form id="city-search-form">
-                        <div style="width: 100%;">
-                            <label for="city-input">Search for a city</label>
-                            <div style="display: flex; gap: 7px;">
-                                <input id="city-input" type="search" placeholder="e.g. Paris" autocomplete="off"
-                                    required>
-                                <button type="submit">Search</button>
-                            </div>
-                        </div>
+                        <input id="city-input" type="search" placeholder="Search a city to see animated weather."
+                            aria-label="City name" autocomplete="off" required>
+                        <button type="submit">Search</button>
                     </form>
-                    <p id="search-message" role="status" aria-live="polite">Enter a city to begin.</p>
+                    <p id="search-message" role="status" aria-live="polite"></p>
                     <ul id="search-results" aria-label="Matching locations"></ul>
                 </div>
+
                 <div class="right-overlay">
                     <div class="day-panel" aria-label="Forecast day">
                         <button id="today-button" type="button" aria-pressed="true">Today</button>
@@ -2037,6 +2069,12 @@ Dominant weather: ${weatherCategory}`));
                     hourlyTrack.scrollLeft = 0;
                     clearLocationMatches();
                     showSearchMessage("", false);
+
+                    const weatherPanel = document.querySelector(".weather-overlay");
+                    weatherPanel.classList.remove("weather-loaded");
+                    void weatherPanel.offsetWidth;
+                    weatherPanel.classList.add("weather-loaded");
+
                 })
                 .catch(function (error) {
                     if (weatherRequestId !== latestRequestId) {
